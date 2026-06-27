@@ -1,0 +1,19 @@
+[Unit]
+Description=FuzzPanel — Web-based fuzzing control panel
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/fuzzpanel
+ExecStart=/usr/bin/python3 /root/fuzzpanel/main.py --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# Increase open file limits for large corpus dirs
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

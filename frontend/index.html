@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FuzzPanel</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ─── Global header (always dark, OpenNebula-style) ─────────────────── -->
+<header class="header">
+  <div class="header-brand">
+    <span class="header-logo">⬡</span>
+    <span class="header-title">FuzzPanel</span>
+    <span class="header-badge" id="mode-badge">DEMO</span>
+  </div>
+  <div class="header-right">
+    <!-- Language toggle -->
+    <div class="lang-toggle" title="Switch language">
+      <button class="lang-btn active" id="lang-en" data-lang="en">EN</button>
+      <button class="lang-btn"        id="lang-ru" data-lang="ru">RU</button>
+    </div>
+    <!-- Theme toggle -->
+    <button class="btn-icon-dark" id="btn-theme" title="Toggle theme">☀ Light</button>
+    <!-- Harness Library -->
+    <button class="btn-icon-dark" id="btn-harnesses" data-i18n="btn.harnesses">↓ Harnesses</button>
+    <!-- Notifications -->
+    <button class="btn-icon-dark" id="btn-settings">⚙ <span data-i18n="btn.notifications">Notifications</span></button>
+    <!-- New Job -->
+    <button class="btn btn-primary" id="btn-new-job">
+      <span data-i18n="btn.new-job">+ New Job</span>
+    </button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ─── Sidebar (always dark) ───────────────────────────────────────── -->
+  <aside class="sidebar">
+
+    <section class="sidebar-section" style="padding-bottom:4px">
+      <button class="job-item nav-item" id="nav-dashboard" style="width:100%;justify-content:flex-start">
+        <span style="font-size:15px;line-height:1;color:var(--sb-accent)">⊞</span>
+        <span data-i18n="nav.dashboard">Dashboard</span>
+      </button>
+    </section>
+
+    <section class="sidebar-section">
+      <div class="panel-title" data-i18n="sidebar.server">Server</div>
+      <div class="stat-row">
+        <span class="stat-label">CPU</span>
+        <div class="progress-bar"><div class="progress-fill" id="cpu-bar"></div></div>
+        <span class="stat-value" id="cpu-val">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">RAM</span>
+        <div class="progress-bar"><div class="progress-fill" id="ram-bar"></div></div>
+        <span class="stat-value" id="ram-val">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Disk</span>
+        <div class="progress-bar"><div class="progress-fill" id="disk-bar"></div></div>
+        <span class="stat-value" id="disk-val">—</span>
+      </div>
+      <div class="load-row">
+        <span class="stat-label">Load</span>
+        <span class="stat-value mono" id="load-val">—</span>
+      </div>
+    </section>
+
+    <section class="sidebar-section" style="flex:1">
+      <div class="panel-title" data-i18n="sidebar.jobs">Jobs</div>
+      <div class="jobs-list" id="jobs-list">
+        <div class="empty-state" data-i18n="sidebar.no-jobs">No jobs yet</div>
+      </div>
+    </section>
+
+  </aside>
+
+  <!-- ─── Main content ─────────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- ─── Dashboard ──────────────────────────────────────────────────── -->
+    <div class="dashboard" id="dashboard" style="display:none">
+
+      <div class="dash-header">
+        <span class="dash-title" data-i18n="dash.title">Dashboard</span>
+        <button class="btn btn-ghost btn-sm" id="btn-dash-refresh" title="Refresh">↻</button>
+      </div>
+
+      <!-- Summary cards -->
+      <div class="dash-cards">
+        <div class="dash-card">
+          <div class="dash-card-val" id="dc-total">—</div>
+          <div class="dash-card-lbl" data-i18n="dash.total-jobs">Total Jobs</div>
+        </div>
+        <div class="dash-card dash-card-green">
+          <div class="dash-card-val" id="dc-running">—</div>
+          <div class="dash-card-lbl" data-i18n="dash.running">Running</div>
+        </div>
+        <div class="dash-card">
+          <div class="dash-card-val" id="dc-crashed">—</div>
+          <div class="dash-card-lbl" data-i18n="dash.stopped">Stopped / Error</div>
+        </div>
+        <div class="dash-card dash-card-red">
+          <div class="dash-card-val" id="dc-crashes">—</div>
+          <div class="dash-card-lbl" data-i18n="dash.crashes">Total Crashes</div>
+        </div>
+        <div class="dash-card">
+          <div class="dash-card-val" id="dc-paths">—</div>
+          <div class="dash-card-lbl" data-i18n="dash.paths">Total Paths</div>
+        </div>
+        <div class="dash-card">
+          <div class="dash-card-val" id="dc-exec">—</div>
+          <div class="dash-card-lbl" data-i18n="dash.exec">Exec/sec (Σ)</div>
+        </div>
+      </div>
+
+      <!-- Jobs table -->
+      <div class="dash-section">
+        <div class="dash-section-title" data-i18n="dash.jobs-section">Jobs</div>
+        <div class="dash-table-wrap">
+          <table class="dash-table">
+            <thead>
+              <tr>
+                <th data-i18n="col.name">Name</th>
+                <th data-i18n="col.engine">Engine</th>
+                <th data-i18n="col.status">Status</th>
+                <th data-i18n="col.exec">Exec/s</th>
+                <th data-i18n="col.paths">Paths</th>
+                <th data-i18n="col.crashes">Crashes</th>
+                <th data-i18n="col.runtime">Runtime</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="dash-jobs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bottom: recent crashes + server chart -->
+      <div class="dash-bottom">
+
+        <div class="dash-section dash-bottom-left">
+          <div class="dash-section-title" data-i18n="dash.recent-crashes">Recent Crashes</div>
+          <div id="dash-recent-crashes">
+            <div class="dash-empty" data-i18n="dash.no-crashes">No crashes yet</div>
+          </div>
+        </div>
+
+        <div class="dash-section dash-bottom-right">
+          <div class="dash-section-title" data-i18n="dash.server-load">Server Load (5 min)</div>
+          <div class="dash-chart-wrap">
+            <canvas id="dash-server-canvas"></canvas>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /dashboard -->
+
+    <!-- Empty state -->
+    <div class="empty-main" id="empty-main">
+      <div class="empty-main-icon">⬡</div>
+      <div class="empty-main-text" data-i18n="empty.select">Select a job or create a new one</div>
+    </div>
+
+    <!-- Job detail -->
+    <div class="job-detail" id="job-detail">
+
+      <!-- Job header -->
+      <div class="job-header">
+        <div class="job-header-left">
+          <span class="status-dot" id="detail-dot"></span>
+          <h2 class="job-name" id="detail-name"></h2>
+          <span class="engine-badge" id="detail-engine"></span>
+          <span class="engine-badge source-badge" id="detail-source"></span>
+        </div>
+        <div class="job-header-right">
+          <button class="btn btn-ghost btn-sm" id="btn-download-log">
+            <span data-i18n="btn.download-log">↓ Log</span>
+          </button>
+          <button class="btn btn-ghost btn-sm" id="btn-cleanup">
+            <span data-i18n="btn.cleanup">Cleanup</span>
+          </button>
+          <button class="btn btn-danger" id="btn-stop">
+            <span data-i18n="btn.stop">Stop</span>
+          </button>
+          <button class="btn btn-ghost" id="btn-delete">
+            <span data-i18n="btn.delete">Delete</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Stall warning bar -->
+      <div class="stall-bar" id="stall-bar" style="display:none">
+        <span class="stall-icon">⚠</span>
+        <span id="stall-msg">Fuzzer may be stuck</span>
+        <button class="stall-dismiss" id="stall-dismiss">✕</button>
+      </div>
+
+      <!-- Metrics row 1: core -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-val" id="m-exec">—</div>
+          <div class="metric-lbl" data-i18n="metric.exec">exec / sec</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="m-paths">—</div>
+          <div class="metric-lbl" data-i18n="metric.paths">paths found</div>
+        </div>
+        <div class="metric-card" id="m-crash-card">
+          <div class="metric-val" id="m-crashes">—</div>
+          <div class="metric-lbl" data-i18n="metric.crashes">unique crashes</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="m-corpus">—</div>
+          <div class="metric-lbl" data-i18n="metric.corpus">corpus size</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="m-runtime">—</div>
+          <div class="metric-lbl" data-i18n="metric.runtime">runtime</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="m-stability">—</div>
+          <div class="metric-lbl" data-i18n="metric.stability">stability</div>
+        </div>
+      </div>
+
+      <!-- Metrics row 2: secondary -->
+      <div class="metrics-grid metrics-secondary">
+        <div class="metric-card">
+          <div class="metric-val" id="m-bitmap">—</div>
+          <div class="metric-lbl" data-i18n="metric.bitmap">bitmap cvg</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="m-edges">—</div>
+          <div class="metric-lbl" data-i18n="metric.edges">edges found</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="m-cycles">—</div>
+          <div class="metric-lbl" data-i18n="metric.cycles">cycles done</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="m-favs">—</div>
+          <div class="metric-lbl" data-i18n="metric.favs">pending favs</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="m-hangs">—</div>
+          <div class="metric-lbl" data-i18n="metric.hangs">unique hangs</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-val" id="m-cwf">—</div>
+          <div class="metric-lbl" data-i18n="metric.cwf">cycles w/o finds</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-title" data-i18n="chart.paths">Paths found (coverage)</div>
+          <div class="chart-wrap"><canvas id="chart-coverage"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title" data-i18n="chart.exec">Executions / sec</div>
+          <div class="chart-wrap"><canvas id="chart-exec"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Tab bar -->
+      <div class="tabs-bar">
+        <button class="tab active" data-tab="logs"     data-i18n="tab.logs">Live Logs</button>
+        <button class="tab"        data-tab="crashes">
+          <span data-i18n="tab.crashes">Crashes</span>
+          <span class="tab-badge" id="tab-crash-badge" style="display:none"></span>
+        </button>
+        <button class="tab" data-tab="coverage" data-i18n="tab.coverage">Coverage</button>
+        <button class="tab" data-tab="corpus"   data-i18n="tab.corpus">Corpus</button>
+      </div>
+
+      <!-- ── Tab: Logs ──────────────────────────────────────────────── -->
+      <div class="tab-panel active" id="tab-logs">
+        <div class="logs-header">
+          <div class="log-filters">
+            <button class="log-filter active" data-filter="all"   data-i18n="log.all">All</button>
+            <button class="log-filter"        data-filter="crash" data-i18n="log.crash">Crashes</button>
+            <button class="log-filter"        data-filter="path"  data-i18n="log.path">Paths</button>
+            <button class="log-filter"        data-filter="info"  data-i18n="log.info">Info</button>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btn-clear-logs" data-i18n="btn.clear-logs">Clear</button>
+        </div>
+        <div class="log-viewer" id="log-viewer"></div>
+      </div>
+
+      <!-- ── Tab: Crashes ───────────────────────────────────────────── -->
+      <div class="tab-panel" id="tab-crashes">
+        <div class="crash-toolbar">
+          <span class="crash-toolbar-count" id="crash-count"></span>
+          <a class="btn btn-ghost btn-sm" id="btn-export-sarif" data-i18n="btn.sarif">↓ SARIF</a>
+        </div>
+        <div class="crash-list" id="crash-list">
+          <div class="empty-state" data-i18n="crashes.empty">No crashes recorded</div>
+        </div>
+      </div>
+
+      <!-- ── Tab: Corpus ────────────────────────────────────────────── -->
+      <div class="tab-panel" id="tab-corpus">
+        <div class="corpus-toolbar" id="corpus-toolbar">
+          <div class="corpus-dir-tabs" id="corpus-dir-tabs"></div>
+          <button class="btn btn-ghost btn-sm" id="btn-reload-corpus" data-i18n="btn.corpus-refresh">↻ Refresh</button>
+        </div>
+        <div class="corpus-list" id="corpus-list">
+          <div class="empty-state" data-i18n="corpus.empty">No corpus files yet</div>
+        </div>
+      </div>
+
+      <!-- ── Tab: Coverage ──────────────────────────────────────────── -->
+      <div class="tab-panel" id="tab-coverage">
+        <div class="coverage-body" id="coverage-body">
+          <div class="empty-state">
+            <div style="margin-bottom:8px" data-i18n="cov.empty">No coverage data yet</div>
+            <button class="btn btn-ghost btn-sm" id="btn-refresh-cov" data-i18n="btn.cov-measure">Measure now</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /job-detail -->
+  </main>
+</div>
+
+<!-- ─── Modal: New Job ────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 data-i18n="modal.new-job">New Fuzzing Job</h3>
+      <button class="modal-close" id="modal-close">&times;</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="form-group">
+        <label data-i18n="field.job-name">Job Name</label>
+        <input class="form-input" id="f-name" placeholder="e.g. libpng-fuzz" autocomplete="off" data-i18n-ph="ph.job-name">
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="field.source">Source</label>
+        <div class="source-tabs">
+          <button class="source-tab active" data-src="git"    data-i18n="src.git">Git URL</button>
+          <button class="source-tab"        data-src="path"   data-i18n="src.path">Local Path</button>
+          <button class="source-tab"        data-src="upload" data-i18n="src.upload">Upload Archive</button>
+        </div>
+        <input class="form-input" id="f-source" placeholder="https://github.com/user/repo" autocomplete="off">
+        <div id="f-upload-area" style="display:none;margin-top:6px">
+          <input type="file" id="f-upload-file" accept=".tar.gz,.tgz,.tar.bz2,.tar.xz,.zip" style="display:none">
+          <button class="btn btn-ghost btn-sm" id="btn-browse-file" type="button" data-i18n="btn.browse">Browse archive…</button>
+          <span id="f-upload-status" class="form-hint" style="margin-left:8px"></span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="field.build">Build Command</label>
+        <input class="form-input" id="f-build" placeholder="make fuzz   or:  cmake -B build &amp;&amp; cmake --build build" autocomplete="off">
+      </div>
+
+      <div class="form-group">
+        <label>
+          <span data-i18n="field.binary">Fuzz Target Binary</span>
+          <span class="form-hint" data-i18n="hint.relative">(relative to source root)</span>
+        </label>
+        <input class="form-input" id="f-binary" placeholder="./build/fuzz_target" autocomplete="off">
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label data-i18n="field.engine">Fuzzing Engine</label>
+          <select class="form-select" id="f-engine">
+            <option value="afl++">AFL++</option>
+            <option value="libfuzzer">libFuzzer</option>
+            <option value="honggfuzz">Honggfuzz</option>
+            <option value="ensemble">Ensemble (AFL++ + libFuzzer)</option>
+            <option value="go">Go (go test -fuzz)</option>
+            <option value="atheris">Atheris (Python)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label data-i18n="field.duration">Duration</label>
+          <select class="form-select" id="f-duration">
+            <option value="0"     data-i18n-opt="dur.unlimited">Unlimited</option>
+            <option value="3600"  data-i18n-opt="dur.1h">1 hour</option>
+            <option value="21600" data-i18n-opt="dur.6h">6 hours</option>
+            <option value="86400" data-i18n-opt="dur.24h">24 hours</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>
+            <span data-i18n="field.cores">Parallel Cores</span>
+            <span class="form-hint" data-i18n="hint.cores">(AFL++: 1 master + N-1 slaves)</span>
+          </label>
+          <input class="form-input" id="f-cores" type="number" min="1" max="32" value="1">
+        </div>
+        <div class="form-group">
+          <label>
+            <span data-i18n="field.dict">Dictionary File</span>
+            <span class="form-hint" data-i18n="hint.optional">(optional)</span>
+          </label>
+          <input class="form-input" id="f-dict" placeholder="./target.dict">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="field.sanitizers">Sanitizers</label>
+        <div class="checkbox-grid">
+          <label class="chk-label"><input type="checkbox" value="address" checked> ASan — buffer overflow, use-after-free</label>
+          <label class="chk-label"><input type="checkbox" value="undefined" checked> UBSan — undefined behavior, integer overflow</label>
+          <label class="chk-label"><input type="checkbox" value="memory"> MSan — uninitialized memory reads</label>
+          <label class="chk-label"><input type="checkbox" value="thread"> TSan — data races</label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>
+          <span data-i18n="field.corpus">Initial Corpus Directory</span>
+          <span class="form-hint" data-i18n="hint.optional">(optional)</span>
+        </label>
+        <input class="form-input" id="f-corpus" placeholder="./seeds/">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost"   id="btn-cancel" data-i18n="btn.cancel">Cancel</button>
+      <button class="btn btn-primary" id="btn-submit" data-i18n="btn.start">Start Fuzzing</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Modal: Notification Settings ─────────────────────────────────── -->
+<div class="modal-overlay" id="settings-overlay">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3 data-i18n="settings.title">Notification Settings</h3>
+      <button class="modal-close" id="settings-close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="chk-label">
+          <input type="checkbox" id="notif-enabled">
+          <span data-i18n="settings.enabled">Enable notifications</span>
+        </label>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title" data-i18n="settings.webhook">Webhook</div>
+        <div class="form-group">
+          <label>URL <span class="form-hint">(POST with JSON payload)</span></label>
+          <input class="form-input" id="notif-webhook-url" placeholder="https://hooks.slack.com/services/...">
+        </div>
+        <div class="form-group">
+          <label data-i18n="field.events">Events</label>
+          <div class="checkbox-grid">
+            <label class="chk-label"><input type="checkbox" class="wh-event" value="crash_found"    checked> <span data-i18n="ev.crash">Crash found</span></label>
+            <label class="chk-label"><input type="checkbox" class="wh-event" value="stall_detected" checked> <span data-i18n="ev.stall">Stall detected</span></label>
+            <label class="chk-label"><input type="checkbox" class="wh-event" value="job_completed"  checked> <span data-i18n="ev.done">Job completed</span></label>
+            <label class="chk-label"><input type="checkbox" class="wh-event" value="job_failed"     checked> <span data-i18n="ev.fail">Job failed</span></label>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-test-webhook" data-i18n="btn.send-test">Send test</button>
+        <span class="test-status" id="wh-test-status"></span>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title" data-i18n="settings.email">Email (SMTP)</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label data-i18n="field.to">To</label>
+            <input class="form-input" id="notif-email-to" placeholder="security@example.com">
+          </div>
+          <div class="form-group">
+            <label data-i18n="field.from">From</label>
+            <input class="form-input" id="notif-email-from" placeholder="fuzzpanel@localhost">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label data-i18n="field.smtp-host">SMTP Host</label>
+            <input class="form-input" id="notif-smtp-host" placeholder="smtp.gmail.com">
+          </div>
+          <div class="form-group">
+            <label data-i18n="field.smtp-port">Port</label>
+            <input class="form-input" id="notif-smtp-port" type="number" value="587">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label data-i18n="field.smtp-user">Username</label>
+            <input class="form-input" id="notif-smtp-user" placeholder="user@gmail.com" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label data-i18n="field.smtp-pass">Password</label>
+            <input class="form-input" id="notif-smtp-pass" type="password" autocomplete="new-password">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="chk-label">
+            <input type="checkbox" id="notif-smtp-tls" checked>
+            <span data-i18n="settings.starttls">Use STARTTLS</span>
+          </label>
+        </div>
+        <div class="form-group">
+          <label data-i18n="field.events">Events</label>
+          <div class="checkbox-grid">
+            <label class="chk-label"><input type="checkbox" class="em-event" value="crash_found"    checked> <span data-i18n="ev.crash">Crash found</span></label>
+            <label class="chk-label"><input type="checkbox" class="em-event" value="stall_detected">         <span data-i18n="ev.stall">Stall detected</span></label>
+            <label class="chk-label"><input type="checkbox" class="em-event" value="job_completed"  checked> <span data-i18n="ev.done">Job completed</span></label>
+            <label class="chk-label"><input type="checkbox" class="em-event" value="job_failed"     checked> <span data-i18n="ev.fail">Job failed</span></label>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-test-email" data-i18n="btn.send-test">Send test</button>
+        <span class="test-status" id="em-test-status"></span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost"   id="settings-cancel" data-i18n="btn.cancel">Cancel</button>
+      <button class="btn btn-primary" id="settings-save"   data-i18n="btn.save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Modal: Crash Detail ───────────────────────────────────────────── -->
+<div class="modal-overlay" id="crash-modal-overlay">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3 id="crash-modal-title" data-i18n="crash.title">Crash Detail</h3>
+      <div style="display:flex;align-items:center;gap:8px">
+        <a class="btn btn-ghost btn-sm" id="crash-download-btn" style="display:none" data-i18n="btn.download">↓ Download</a>
+        <button class="btn btn-ghost btn-sm" id="crash-verify-btn" style="display:none" data-i18n="btn.verify">✓ Verify fix</button>
+        <button class="modal-close" id="crash-modal-close">&times;</button>
+      </div>
+    </div>
+    <div class="modal-body" id="crash-modal-body"></div>
+  </div>
+</div>
+
+<!-- ─── Harness Library modal ────────────────────────────────────────── -->
+<div class="modal-overlay" id="harnesses-overlay">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h3 data-i18n="harnesses.title">Harness Library</h3>
+      <button class="modal-close" id="harnesses-close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--text-2);margin-bottom:12px" data-i18n="harnesses.desc">
+        Pre-written fuzz harnesses for common targets. Copy harness file to your repo root, then use the Build Command shown below.
+      </p>
+      <div id="harnesses-list" style="display:grid;gap:12px"></div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
